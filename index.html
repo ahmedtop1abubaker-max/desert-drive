@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Desert Drive">
+<meta name="theme-color" content="#111820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Desert Drive — 3D Driving Simulator</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;inset:0;pointer-events:none;padding:18px;display:flex;justify-content:space-between;align-items:flex-start}
+.panel{background:linear-gradient(145deg,#101a20d9,#10151bd9);border:1px solid #ffffff25;border-radius:14px;padding:11px 15px;box-shadow:0 8px 25px #0005;backdrop-filter:blur(9px)}
+.label{font-size:10px;letter-spacing:1.7px;color:#aebbc2;font-weight:700}.speed{font-size:34px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}.unit{font-size:11px;color:#c6d0d4}.topright{display:flex;gap:9px}.stat{min-width:85px;text-align:center}
+#bottom{position:absolute;bottom:18px;left:18px;right:18px;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+#controls{display:flex;align-items:flex-end;gap:12px;pointer-events:auto}
+button{font:inherit;color:white;border:1px solid #ffffff40;background:linear-gradient(145deg,#34434a,#151d22);box-shadow:0 5px 15px #0007;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+button:active,.pressed{filter:brightness(1.35);transform:translateY(2px)}
+.steer{width:76px;height:76px;border-radius:50%;font-size:27px;font-weight:800}
+.pedals{display:flex;gap:9px}.pedal{width:75px;height:82px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900}
+#gas{background:linear-gradient(145deg,#b96b2e,#633719)}#brake{background:linear-gradient(145deg,#a53b34,#511d1c)}
+.pedal span:last-child{font-size:10px;letter-spacing:1px;margin-top:4px}
+#righttools{display:flex;gap:8px;pointer-events:auto}.tool{padding:12px 14px;border-radius:11px;font-size:12px;font-weight:800}
+#overlay{position:absolute;inset:0;background:linear-gradient(120deg,#09141adf,#111820a8);display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{width:min(540px,100%);border:1px solid #ffffff30;border-radius:22px;background:linear-gradient(145deg,#24333aee,#11191fee);padding:28px;box-shadow:0 25px 90px #0009}
+h1{font-size:clamp(34px,8vw,58px);line-height:.95;margin:8px 0 12px;letter-spacing:-2px}.accent{color:#e8a15e}.sub{color:#c3cdd0;line-height:1.55;font-size:14px}
+.primary{background:linear-gradient(120deg,#d98743,#9c4d25);border:0;border-radius:12px;padding:15px 23px;font-weight:900;margin-top:20px;width:100%}
+#loading{font-size:12px;color:#b7c3c9;margin-top:12px}#toast{position:absolute;top:90px;left:50%;transform:translateX(-50%);background:#101a20dd;border:1px solid #ffffff30;padding:9px 14px;border-radius:9px;font-size:12px;display:none}
+@media(max-width:600px){#hud{padding:10px}.panel{padding:8px 10px}.speed{font-size:27px}.stat{min-width:65px}.topright{gap:5px}#bottom{bottom:12px;left:10px;right:10px}.steer{width:61px;height:61px}.pedal{width:62px;height:72px}.tool{padding:10px;font-size:10px}.modal{padding:22px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="panel"><div class="label">VEHICLE SPEED</div><div><span id="speed" class="speed">0</span> <span class="unit">KM/H</span></div><div class="label" id="engineState">ENGINE OFF</div></div>
+ <div class="topright">
+  <div class="panel stat"><div class="label">GEAR</div><div id="gear" class="speed">P</div></div>
+  <div class="panel stat"><div class="label">DISTANCE</div><div id="distance" class="speed">0</div><div class="unit">METERS</div></div>
+  <div class="panel stat"><div class="label">BEST</div><div id="best" class="speed">0</div><div class="unit">METERS</div></div>
+ </div>
+</div>
+<div id="bottom">
+ <div id="controls">
+  <button class="steer" id="left" aria-label="Steer left">◀</button>
+  <button class="steer" id="right" aria-label="Steer right">▶</button>
+  <div class="pedals">
+   <button class="pedal" id="brake"><span>▰</span><span>BRAKE</span></button>
+   <button class="pedal" id="gas"><span>▲</span><span>THROTTLE</span></button>
+  </div>
+ </div>
+ <div id="righttools"><button class="tool" id="camera">CAMERA: CHASE</button><button class="tool" id="pause">Ⅱ PAUSE</button></div>
+</div>
+<div id="toast"></div>
+<div id="overlay"><div class="modal">
+ <div class="label">OPEN-WORLD DRIVING EXPERIENCE</div><h1>DESERT<br><span class="accent">DRIVE.</span></h1>
+ <p class="sub">A standalone 3D desert driving simulator. Explore rolling dunes, feel the engine rev, steer around rocks and cacti, and cruise at your own pace.</p>
+ <p class="sub"><b>Controls:</b> Left / right to steer · Throttle to accelerate · Brake to slow down. Keyboard: WASD or arrow keys.</p>
+ <button class="primary" id="start">START ENGINE</button><div id="loading">Preparing the 3D world…</div>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id), host=$('game');
+if(!window.THREE){$('loading').textContent='Could not load the 3D engine. Connect to the internet and reopen this game.';return;}
+const THREE=window.THREE;
+let scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc4d5);scene.fog=new THREE.Fog(0xc9a779,100,390);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,700);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdceeff,0x87603b,1.45));
+const sun=new THREE.DirectionalLight(0xffe4bd,3);sun.position.set(-80,110,45);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;sun.shadow.bias=-.00025;scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const sand=mat(0xc69a63), duneGold=mat(0xd3aa76), shadowSand=mat(0xa77b4c), rockMat=mat(0x716b60), cactusMat=mat(0x376c42);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),sand);ground.rotation.x=-Math.PI/2;ground.position.y=-.15;ground.receiveShadow=true;scene.add(ground);
+function addDune(x,z,sx,sy,sz,material){let m=new THREE.Mesh(new THREE.SphereGeometry(1,28,18),material);m.position.set(x,-sy*.55,z);m.scale.set(sx,sy,sz);m.receiveShadow=true;scene.add(m);}
+for(let i=0;i<100;i++)addDune((Math.random()-.5)*500,-20-Math.random()*500,15+Math.random()*40,4+Math.random()*9,18+Math.random()*48,Math.random()<.5?sand:duneGold);
+for(let i=0;i<40;i++){let m=new THREE.Mesh(new THREE.ConeGeometry(12+Math.random()*22,24+Math.random()*45,5),shadowSand);m.position.set(-270+i*14,8,-310-Math.random()*30);m.rotation.y=Math.random();scene.add(m);}
+function meshBox(parent,w,h,d,material,x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
+function cyl(parent,rt,rb,h,material,x,y,z,segments=16){let o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),material);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;}
+const car=new THREE.Group();scene.add(car);
+const paint=mat(0x9d211b,.24,.62), trim=mat(0x15191c,.5,.25), chrome=mat(0xaeb9bd,.22,.85);
+const glass=new THREE.MeshPhysicalMaterial({color:0x263f4c,metalness:.45,roughness:.12,clearcoat:1,clearcoatRoughness:.08});
+meshBox(car,2.12,.58,4.5,paint,0,.88,0);
+meshBox(car,1.88,.24,3.05,paint,0,1.22,-.05);
+let cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.94,2.12),paint);cabin.position.set(0,1.66,.12);cabin.castShadow=true;car.add(cabin);
+let roof=meshBox(car,1.68,.12,1.35,paint,0,2.15,.05);
+function windowPane(w,h,x,y,z,rx,rz=0){let o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),glass);o.position.set(x,y,z);o.rotation.set(rx,0,rz);car.add(o);}
+windowPane(1.48,.7,0,1.72,-.94,-.28);
+windowPane(1.48,.66,0,1.72,1.18,.28);
+for(let side of [-1,1]){
+let pane=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.62),glass);pane.position.set(side*.866,1.72,.08);pane.rotation.y=side*Math.PI/2;car.add(pane);
+meshBox(car,.1,.13,.22,trim,side*1.03,1.65,-.94);
+meshBox(car,.22,.14,.3,paint,side*1.13,1.58,-.95);
+meshBox(car,.08,.09,.28,mat(0xffe7b3,.3),side*.73,1.04,-2.27);
+meshBox(car,.08,.09,.28,mat(0xff3327,.3),side*.73,1.04,2.27);
+}
+meshBox(car,1.6,.13,.18,trim,0,.66,-2.3);meshBox(car,1.6,.12,.17,trim,0,.66,2.3);
+meshBox(car,1.9,.11,.18,paint,0,.56,2.34);
+meshBox(car,1.65,.09,.22,trim,0,1.12,2.28);
+meshBox(car,1.72,.09,.15,chrome,0,.62,-2.34);
+const wheels=[];
+for(let x of [-1.08,1.08])for(let z of [-1.48,1.48]){
+let pivot=new THREE.Group();pivot.position.set(x,.57,z);car.add(pivot);
+let tire=new THREE.Mesh(new THREE.CylinderGeometry(.53,.53,.34,32),trim);tire.rotation.z=Math.PI/2;tire.castShadow=true;pivot.add(tire);
+let rim=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.355,24),chrome);rim.rotation.z=Math.PI/2;pivot.add(rim);
+let inner=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.37,20),mat(0x32383a,.3,.7));inner.rotation.z=Math.PI/2;pivot.add(inner);
+for(let k=0;k<10;k++){let a=k*Math.PI/5;let spoke=meshBox(pivot,.055,.25,.04,chrome,0,Math.cos(a)*.13,Math.sin(a)*.13);spoke.rotation.x=-a;}
+wheels.push({pivot,front:z<0});
+}
+// Mirrors, grille, badges, exhausts
+for(let side of [-1,1]){meshBox(car,.24,.13,.2,paint,side*1.12,1.72,-.76);meshBox(car,.21,.06,.17,chrome,side*1.12,1.73,-.76);}
+meshBox(car,1.05,.22,.08,trim,0,.78,-2.31);
+for(let i=-2;i<=2;i++)meshBox(car,.035,.15,.035,chrome,i*.19,.78,-2.36);
+for(let x of [-.58,.58]){let pipe=cyl(car,.105,.12,.46,chrome,x,.47,2.43,16);pipe.rotation.x=Math.PI/2;let inner=cyl(car,.068,.068,.02,trim,x,.47,2.67,16);inner.rotation.x=Math.PI/2;}
+// Rear diffuser details
+meshBox(car,1.55,.13,.25,trim,0,.42,2.25);
+car.position.set(0,0,0);
+function cactus(x,z){let g=new THREE.Group();cyl(g,.24,.3,2.5,cactusMat,0,1.25,0,10);for(let s of [-1,1]){let arm=cyl(g,.13,.16,1,cactusMat,s*.38,1.45,0,9);arm.rotation.z=s*-.65;let up=cyl(g,.13,.13,.7,cactusMat,s*.68,1.9,0,9);}g.position.set(x,0,z);scene.add(g);return g;}
+function rock(x,z){let m=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+Math.random()*1.1,1),rockMat);m.position.set(x,.5,z);m.scale.y=.65;m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
+let obstacles=[];
+for(let i=0;i<100;i++){let x=(Math.random()-.5)*180;if(Math.abs(x)<10)x+=Math.sign(x||1)*16;let z=-30-Math.random()*520;let o=Math.random()<.55?cactus(x,z):rock(x,z);obstacles.push({mesh:o,scenery:true});}
+const tracks=[];for(let i=0;i<45;i++){let m=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,5),mat(0xe1bd8b));m.position.set(0,.025,-i*12);scene.add(m);tracks.push(m);}
+const exhaustPuffs=[];
+function puff(){let p=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),new THREE.MeshBasicMaterial({color:0xc8c4bb,transparent:true,opacity:.24,depthWrite:false}));p.position.set((Math.random()-.5)*.12,.45,2.7);car.add(p);exhaustPuffs.push({mesh:p,life:1});}
+let input={gas:false,brake:false,left:false,right:false},speed=0,steer=0,heading=0,dist=0,active=false,paused=false,camFar=false,spawn=0;
+let best=0;try{best=Number(localStorage.getItem('desertDriveBest2'))||0}catch(e){}$('best').textContent=best;
+function bind(id,k){let b=$(id);const down=e=>{e.preventDefault();input[k]=true;b.classList.add('pressed');try{b.setPointerCapture(e.pointerId)}catch(_){}};const up=()=>{input[k]=false;b.classList.remove('pressed')};b.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,up));}
+bind('gas','gas');bind('brake','brake');bind('left','left');bind('right','right');
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='arrowup'||k==='w')input.gas=true;if(k==='arrowdown'||k==='s')input.brake=true;if(k==='arrowleft'||k==='a')input.left=true;if(k==='arrowright'||k==='d')input.right=true;if(k===' '){paused=!paused;e.preventDefault();}});
+window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowup'||k==='w')input.gas=false;if(k==='arrowdown'||k==='s')input.brake=false;if(k==='arrowleft'||k==='a')input.left=false;if(k==='arrowright'||k==='d')input.right=false;});
+let audio=null,osc=null,filter=null,gain=null;
+function initAudio(){if(audio)return;try{audio=new(window.AudioContext||window.webkitAudioContext)();osc=audio.createOscillator();filter=audio.createBiquadFilter();gain=audio.createGain();osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=180;gain.gain.value=.0001;osc.connect(filter).connect(gain).connect(audio.destination);osc.start();}catch(e){}}
+function start(){initAudio();if(audio&&audio.state==='suspended')audio.resume();active=true;paused=false;speed=0;dist=0;steer=0;heading=0;car.position.set(0,0,0);car.rotation.set(0,0,0);$('overlay').style.display='none';$('toast').style.display='none';}
+$('start').onclick=start;
+$('pause').onclick=()=>{if(!active)return;paused=!paused;$('pause').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';};
+$('camera').onclick=()=>{camFar=!camFar;$('camera').textContent='CAMERA: '+(camFar?'FAR':'CHASE');};
+function notify(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',1800);}
+$('loading').textContent='3D world ready · Mobile and keyboard controls enabled';
+const clock=new THREE.Clock();let crashLock=0;
+function update(dt){
+if(active&&!paused){
+let accel=input.gas?13:0;speed+=accel*dt;speed-=speed*.34*dt;
+if(input.brake)speed-=23*dt;speed=Math.max(0,Math.min(58,speed));
+let turn=(input.left?1:0)-(input.right?1:0);steer+=(turn-steer)*Math.min(1,dt*5);
+heading+=steer*(.2+speed/58)*dt*1.45;heading=Math.max(-.95,Math.min(.95,heading));
+car.rotation.y=heading;car.position.x+=Math.sin(heading)*speed*dt*.75;car.position.x=Math.max(-16,Math.min(16,car.position.x));
+car.position.z-=speed*dt;
+wheels.forEach(w=>{w.pivot.rotation.x-=speed*dt*1.8;if(w.front)w.pivot.rotation.y=steer*.48;});
+dist+=speed*dt*.32;spawn+=dt;
+if(spawn>2.6){let x=(Math.random()-.5)*22,z=car.position.z-115-Math.random()*45;let o=Math.random()<.5?rock(x,z):cactus(x,z);obstacles.push({mesh:o,scenery:false});spawn=0;}
+for(let i=obstacles.length-1;i>=0;i--){let o=obstacles[i];if(o.scenery)continue;let p=o.mesh.position;p.z+=speed*dt;if(Math.abs(p.z-car.position.z)<2.4&&Math.abs(p.x-car.position.x)<2.1&&speed>8){speed*=.25;notify('Obstacle hit — watch your line!');scene.remove(o.mesh);obstacles.splice(i,1);continue;}if(p.z>car.position.z+18){scene.remove(o.mesh);obstacles.splice(i,1);}}
+tracks.forEach(t=>{t.position.z+=speed*dt;if(t.position.z>car.position.z+6)t.position.z-=540;});
+if(input.gas&&Math.random()<.24)puff();
+}
+for(let i=exhaustPuffs.length-1;i>=0;i--){let p=exhaustPuffs[i];p.life-=dt*1.2;p.mesh.position.z+=dt*(1+speed*.05);p.mesh.position.y+=dt*.22;p.mesh.scale.multiplyScalar(1+dt*.65);p.mesh.material.opacity=Math.max(0,p.life*.22);if(p.life<=0){car.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();exhaustPuffs.splice(i,1);}}
+let kmh=Math.round(speed*3.6);$('speed').textContent=kmh;$('distance').textContent=Math.floor(dist);$('gear').textContent=speed<.5?'N':speed<12?'1':speed<24?'2':speed<38?'3':speed<51?'4':'5';$('engineState').textContent=paused?'PAUSED':input.gas?'ENGINE LOADED':speed>1?'CRUISING':'IDLE';
+if(dist>best){best=Math.floor(dist);$('best').textContent=best;try{localStorage.setItem('desertDriveBest2',best)}catch(e){}}
+if(audio&&gain){let rev=0.0001+(input.gas?.035:.012)+speed*.00022;gain.gain.setTargetAtTime(rev,audio.currentTime,.08);osc.frequency.setTargetAtTime(45+speed*2.3+(input.gas?22:0),audio.currentTime,.06);filter.frequency.setTargetAtTime(100+speed*13,audio.currentTime,.08);}
+}
+function render(){
+requestAnimationFrame(render);let dt=Math.min(clock.getDelta(),.04);update(dt);
+let distCam=camFar?16:11,height=camFar?7.5:5.3;
+let target=new THREE.Vector3(car.position.x-Math.sin(heading)*distCam*.35,height,car.position.z+distCam);
+camera.position.lerp(target,1-Math.pow(.002,dt*1.2));
+camera.lookAt(car.position.x+Math.sin(heading)*4,1.1,car.position.z-9);
+renderer.render(scene,camera);
+}
+camera.position.set(0,5,12);camera.lookAt(0,1,-10);render();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));});
+})();
+</script>
+<script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
+</body></html>
